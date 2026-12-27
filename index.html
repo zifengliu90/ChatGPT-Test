@@ -1,77 +1,42 @@
-<!doctype html>
-<html lang="zh-CN">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>末日生存：丧尸围城</title>
-<style>
-*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101713;color:#eef4e9;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
-#game{display:block;width:100vw;height:100vh;cursor:crosshair}
-.hud{position:fixed;inset:16px 18px auto;display:flex;gap:12px;align-items:flex-start;pointer-events:none;flex-wrap:wrap}
-.panel{background:#101a16dc;border:1px solid #53675a;border-radius:12px;padding:10px 14px;box-shadow:0 6px 24px #0005}
-.stat{font-size:13px;color:#a8b9aa}.value{font-size:22px;font-weight:800;letter-spacing:.5px}
-.health{width:160px;height:9px;background:#3a4940;border-radius:9px;overflow:hidden;margin-top:6px}.health>i{display:block;height:100%;width:100%;background:#75d66c;transition:width .15s}
-.help{margin-left:auto;max-width:290px;font-size:12px;line-height:1.55;color:#c4d0c4}
-.overlay{position:fixed;inset:0;display:grid;place-items:center;background:#07100dcc;padding:20px}
-.card{max-width:480px;width:100%;text-align:center;background:#17231c;border:1px solid #657b69;border-radius:18px;padding:30px;box-shadow:0 20px 70px #0009}
-h1{font-size:clamp(28px,6vw,46px);margin:0 0 8px;color:#c8f08a}p{color:#c1cec1;line-height:1.7}
-button{border:0;border-radius:10px;background:#a5dc68;color:#142015;font-weight:900;font-size:16px;padding:13px 24px;cursor:pointer}button:hover{background:#c2f28b}
-.small{font-size:12px;color:#91a393;margin-top:15px}
-@media(max-width:600px){.help{display:none}.hud{inset:8px;gap:7px}.panel{padding:8px 10px}.value{font-size:18px}}
-</style>
-</head>
-<body>
-<canvas id="game"></canvas>
-<div class="hud">
- <div class="panel"><div class="stat">生存时间</div><div class="value" id="time">00:00</div></div>
- <div class="panel"><div class="stat">击倒丧尸</div><div class="value" id="score">0</div></div>
- <div class="panel"><div class="stat">生命值</div><div class="health"><i id="hp"></i></div></div>
- <div class="panel help">移动：W A S D / 方向键<br>瞄准：鼠标 · 射击：鼠标左键 / 空格<br>目标：尽可能活下去！</div>
-</div>
-<div class="overlay" id="overlay">
- <div class="card">
-  <h1 id="title">末日生存：丧尸围城</h1>
-  <p id="desc">夜幕降临，街道已经被感染者占领。<br>拿起武器，撑过一波又一波的袭击。</p>
-  <button id="start">开始生存</button>
-  <div class="small">建议使用电脑浏览器 · 游戏为原创 Canvas 小游戏</div>
- </div>
-</div>
-<script>
-(()=>{
-const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
-const $=id=>document.getElementById(id);
-let w=0,h=0,dpr=1,player,zombies=[],bullets=[],particles=[],keys={},mouse={x:0,y:0,down:false},running=false,last=0,elapsed=0,score=0,spawn=0,frame=0;
-function resize(){dpr=Math.min(devicePixelRatio||1,2);w=innerWidth;h=innerHeight;canvas.width=w*dpr;canvas.height=h*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);if(player){player.x=Math.min(w-25,Math.max(25,player.x));player.y=Math.min(h-25,Math.max(25,player.y));}}
-addEventListener('resize',resize);resize();
-function reset(){player={x:w/2,y:h/2,r:14,hp:100,speed:235,angle:0,shot:0,inv:0};zombies=[];bullets=[];particles=[];elapsed=0;score=0;spawn=0;frame=0;updateHud();}
-function updateHud(){$('score').textContent=score;$('hp').style.width=Math.max(0,player.hp)+'%';$('time').textContent=String(Math.floor(elapsed/60)).padStart(2,'0')+':'+String(Math.floor(elapsed%60)).padStart(2,'0');}
-function pointer(e){const r=canvas.getBoundingClientRect();mouse.x=e.clientX-r.left;mouse.y=e.clientY-r.top;}
-canvas.addEventListener('pointermove',pointer);canvas.addEventListener('pointerdown',e=>{pointer(e);mouse.down=true;canvas.setPointerCapture?.(e.pointerId)});addEventListener('pointerup',()=>mouse.down=false);
-addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(e.key.toLowerCase()))e.preventDefault();if(e.code==='Space')keys.space=true;});
-addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false;if(e.code==='Space')keys.space=false;});
-function spawnZombie(){const side=Math.floor(Math.random()*4);let x=side===0?-25:side===1?w+25:Math.random()*w,y=side===2?-25:side===3?h+25:Math.random()*h;const hp=1+Math.floor(elapsed/45);zombies.push({x,y,r:13+Math.random()*4,hp,max:hp,speed:42+Math.random()*23+Math.min(45,elapsed*.35),hit:0,phase:Math.random()*6});}
-function burst(x,y,color,n=7){for(let i=0;i<n;i++){const a=Math.random()*Math.PI*2,s=35+Math.random()*130;particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:.25+Math.random()*.4,color});}}
-function shoot(){if(player.shot>0)return;player.shot=.19;const a=player.angle;bullets.push({x:player.x+Math.cos(a)*19,y:player.y+Math.sin(a)*19,vx:Math.cos(a)*650,vy:Math.sin(a)*650,life:.85});burst(player.x+Math.cos(a)*20,player.y+Math.sin(a)*20,'#ffe9a3',2);}
-function update(dt){elapsed+=dt;frame++;player.shot=Math.max(0,player.shot-dt);player.inv=Math.max(0,player.inv-dt);
-let dx=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0),dy=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0),len=Math.hypot(dx,dy)||1;player.x=Math.max(16,Math.min(w-16,player.x+dx/len*player.speed*dt));player.y=Math.max(16,Math.min(h-16,player.y+dy/len*player.speed*dt));
-player.angle=Math.atan2(mouse.y-player.y,mouse.x-player.x);if(mouse.down||keys.space)shoot();
-spawn-=dt;if(spawn<=0){spawnZombie();spawn=Math.max(.27,1.15-elapsed*.009)*(.7+Math.random()*.6);}
-for(let i=zombies.length-1;i>=0;i--){const z=zombies[i],a=Math.atan2(player.y-z.y,player.x-z.x),d=Math.hypot(player.x-z.x,player.y-z.y);z.x+=Math.cos(a)*z.speed*dt;z.y+=Math.sin(a)*z.speed*dt;z.phase+=dt*5;if(d<z.r+player.r&&player.inv<=0){player.hp-=13;player.inv=.65;burst(player.x,player.y,'#e56b5d',10);if(player.hp<=0){player.hp=0;endGame();return;}}}
-for(let i=bullets.length-1;i>=0;i--){const b=bullets[i];b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt;let gone=b.life<=0||b.x<0||b.x>w||b.y<0||b.y>h;for(let j=zombies.length-1;j>=0&&!gone;j--){const z=zombies[j];if(Math.hypot(z.x-b.x,z.y-b.y)<z.r+4){z.hp--;burst(b.x,b.y,'#b7d77c',4);gone=true;if(z.hp<=0){burst(z.x,z.y,'#8eaa67',12);zombies.splice(j,1);score++;} }}if(gone)bullets.splice(i,1);}
-for(let i=particles.length-1;i>=0;i--){const p=particles[i];p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=Math.pow(.08,dt);p.vy*=Math.pow(.08,dt);p.life-=dt;if(p.life<=0)particles.splice(i,1);}
-updateHud();}
-function draw(){ctx.fillStyle='#18251d';ctx.fillRect(0,0,w,h);
-ctx.strokeStyle='#25382b';ctx.lineWidth=1;const grid=48;for(let x=0;x<w;x+=grid){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,h);ctx.stroke()}for(let y=0;y<h;y+=grid){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke()}
-for(let i=0;i<18;i++){const x=(i*173+71)%Math.max(1,w),y=(i*239+43)%Math.max(1,h);ctx.fillStyle='#263a2b';ctx.beginPath();ctx.arc(x,y,10+(i%4)*3,0,Math.PI*2);ctx.fill();}
-for(const b of bullets){ctx.fillStyle='#ffe18b';ctx.beginPath();ctx.arc(b.x,b.y,4,0,Math.PI*2);ctx.fill();}
-for(const z of zombies){ctx.save();ctx.translate(z.x,z.y);ctx.rotate(Math.sin(z.phase)*.12);ctx.fillStyle='#263d2b';ctx.beginPath();ctx.arc(0,0,z.r+3,0,Math.PI*2);ctx.fill();ctx.fillStyle='#83a85e';ctx.beginPath();ctx.arc(0,0,z.r,0,Math.PI*2);ctx.fill();ctx.fillStyle='#e7e7b6';ctx.fillRect(-6,-4,4,3);ctx.fillRect(3,-4,4,3);ctx.fillStyle='#35402b';ctx.fillRect(-4,5,9,3);if(z.max>1){ctx.fillStyle='#492d2b';ctx.fillRect(-z.r,-z.r-8,z.r*2,3);ctx.fillStyle='#d46d59';ctx.fillRect(-z.r,-z.r-8,z.r*2*z.hp/z.max,3);}ctx.restore();}
-for(const p of particles){ctx.globalAlpha=Math.max(0,p.life*2);ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(p.x,p.y,2.5,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;}
-if(player){ctx.save();ctx.translate(player.x,player.y);ctx.rotate(player.angle);ctx.globalAlpha=player.inv>0&&Math.floor(frame/5)%2===0?.35:1;ctx.fillStyle='#d9e6d0';ctx.beginPath();ctx.arc(0,0,player.r,0,Math.PI*2);ctx.fill();ctx.fillStyle='#9bbd83';ctx.fillRect(3,-5,20,10);ctx.fillStyle='#344a37';ctx.beginPath();ctx.arc(-3,-4,3,0,Math.PI*2);ctx.fill();ctx.restore();}
-ctx.fillStyle='#d9e7d6';ctx.font='12px system-ui';ctx.fillText('SURVIVE',w-82,h-20);}
-function loop(t){if(!running)return;const dt=Math.min(.033,(t-last)/1000||0);last=t;update(dt);draw();if(running)requestAnimationFrame(loop);}
-function endGame(){running=false;$('title').textContent='你被丧尸包围了';$('desc').innerHTML='本次生存时间：'+$('time').textContent+'<br>击倒丧尸：'+score+' 只<br>再来一次，争取活得更久！';$('start').textContent='重新开始';$('overlay').style.display='grid';}
-$('start').addEventListener('click',()=>{$('overlay').style.display='none';$('title').textContent='末日生存：丧尸围城';$('start').textContent='开始生存';reset();running=true;last=performance.now();requestAnimationFrame(loop);});
-draw();
-})();
-</script>
-</body></html>
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>末日生存：最后防线</title><style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101713;color:#eef4e9;font-family:system-ui}canvas{width:100vw;height:100vh;display:block;touch-action:none}.hud{position:fixed;inset:12px;display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap;pointer-events:none}.panel{background:#101a16eF;border:1px solid #53675a;border-radius:10px;padding:8px 12px}.stat{font-size:11px;color:#a8b9aa}.value{font-size:18px;font-weight:850}.bar{width:125px;height:7px;background:#3a4940;border-radius:9px;overflow:hidden;margin-top:5px}.bar i{display:block;height:100%;background:#75d66c;width:100%}.weapon{border-color:#a5dc68}.help{margin-left:auto;font-size:11px;line-height:1.6;color:#c4d0c4}.overlay{position:fixed;inset:0;display:grid;place-items:center;background:#07100ddd;padding:18px}.card{max-width:500px;width:100%;text-align:center;background:#19271f;border:1px solid #657b69;border-radius:18px;padding:28px}h1{font-size:clamp(28px,6vw,43px);margin:0;color:#c8f08a}p{color:#c1cec1;line-height:1.7}button{border:0;border-radius:10px;background:#a5dc68;color:#142015;font-weight:900;font-size:16px;padding:13px 24px;cursor:pointer}.small{font-size:12px;color:#91a393;margin-top:14px}.toast{position:fixed;top:100px;left:50%;transform:translateX(-50%);background:#17251ddd;border:1px solid #718a65;padding:9px 15px;border-radius:10px;opacity:0;pointer-events:none}.toast.show{opacity:1}@media(max-width:650px){.help{display:none}.panel{padding:7px 9px}.value{font-size:15px}.bar{width:85px}}
+</style></head><body><canvas id="game"></canvas><div class="hud">
+<div class="panel"><div class="stat">生存时间</div><div class="value" id="time">00:00</div></div><div class="panel"><div class="stat">击杀 / 波次</div><div class="value"><span id="score">0</span> / <span id="wave">1</span></div></div><div class="panel"><div class="stat">生命值</div><div class="bar"><i id="hp"></i></div></div><div class="panel weapon"><div class="stat">武器 · 弹药</div><div class="value" id="weapon">手枪 · 12 / ∞</div></div><div class="panel"><div class="stat">医疗包</div><div class="value" id="med">× 0</div></div><div class="panel help">移动 WASD / 方向键 · 瞄准鼠标<br>射击 鼠标左键 / 空格 · 换弹 R<br>切枪 1/2/3 · 医疗包 E · 暂停 P</div></div><div class="toast" id="toast"></div>
+<div class="overlay" id="overlay"><div class="card"><h1 id="title">末日生存：最后防线</h1><p id="desc">感染者正在逼近！守住阵地，迎接一波又一波的尸潮。收集补给、升级火力，活到最后！</p><p>🔫 三种枪械　🧟 特殊感染者　📦 空投补给　☠️ 尸王 Boss</p><button id="start">开始生存</button><div class="small">WASD 移动 · 鼠标瞄准射击 · R 换弹 · P 暂停<br>音效首次开始后启用</div></div></div>
+<script>(()=>{'use strict';
+const c=document.getElementById('game'),x=c.getContext('2d'),$=id=>document.getElementById(id);let w=innerWidth,h=innerHeight,dpr=1,p,z=[],b=[],fx=[],drops=[],keys={},mouse={x:w/2,y:h/2,down:false},run=false,pause=false,last=0,t=0,kills=0,wave=1,spawn=1,dropTimer=12,frame=0,gun=0,ammo=[12,30,6],reload=0,med=0,audio=null,shake=0,toast=0;
+const guns=[{name:'手枪',mag:12,res:Infinity,rate:.25,speed:690,pellets:1,spread:.035,time:1.05},{name:'步枪',mag:30,res:150,rate:.105,speed:790,pellets:1,spread:.075,time:1.45},{name:'霰弹枪',mag:6,res:42,rate:.62,speed:590,pellets:7,spread:.34,time:1.65}];
+function size(){dpr=Math.min(devicePixelRatio||1,2);w=innerWidth;h=innerHeight;c.width=w*dpr;c.height=h*dpr;x.setTransform(dpr,0,0,dpr,0,0);if(p){p.x=Math.min(w-18,Math.max(18,p.x));p.y=Math.min(h-18,Math.max(18,p.y));}}addEventListener('resize',size);size();
+function sound(f,d=.1,type='square',end=f*.4){try{audio=audio||new(window.AudioContext||webkitAudioContext)();let o=audio.createOscillator(),g=audio.createGain();o.type=type;o.frequency.setValueAtTime(f,audio.currentTime);o.frequency.exponentialRampToValueAtTime(Math.max(30,end),audio.currentTime+d);g.gain.setValueAtTime(.035,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+d);o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+d)}catch(e){}}
+function say(s){$('toast').textContent=s;$('toast').classList.add('show');toast=1.8}
+function hud(){$('score').textContent=kills;$('wave').textContent=wave;$('hp').style.width=Math.max(0,p.hp)+'%';$('hp').style.background=p.hp<30?'#e56b5d':'#75d66c';$('time').textContent=String(t/60|0).padStart(2,'0')+':'+String(t%60|0).padStart(2,'0');$('weapon').textContent=guns[gun].name+' · '+ammo[gun]+' / '+(guns[gun].res===Infinity?'∞':guns[gun].res);$('med').textContent='× '+med}
+function reset(){p={x:w/2,y:h/2,r:14,hp:100,speed:235,a:0,shot:0,inv:0};z=[];b=[];fx=[];drops=[];t=0;kills=0;wave=1;spawn=1;dropTimer=12;gun=0;ammo=[12,30,6];reload=0;med=0;shake=0;hud()}
+function ptr(e){let r=c.getBoundingClientRect();mouse.x=e.clientX-r.left;mouse.y=e.clientY-r.top}c.addEventListener('pointermove',ptr);c.addEventListener('pointerdown',e=>{ptr(e);mouse.down=true;c.setPointerCapture?.(e.pointerId);sound(1,.001)});addEventListener('pointerup',()=>mouse.down=false);
+addEventListener('keydown',e=>{let q=e.key.toLowerCase();keys[q]=true;if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(q))e.preventDefault();if(!e.repeat){if(q==='r')doReload();if('123'.includes(q))setGun(+q-1);if(q==='e')heal();if(q==='p'&&run)togglePause()}});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+function setGun(i){if(i!==gun){gun=i;reload=0;say('切换至 '+guns[i].name);hud()}}
+function doReload(){let g=guns[gun];if(!run||pause||reload||ammo[gun]>=g.mag||g.res===0)return;reload=g.time;sound(240,.12,'triangle',150);say('换弹中…')}
+function heal(){if(med&&p.hp<100){med--;p.hp=Math.min(100,p.hp+38);burst(p.x,p.y,'#78e18b',18);sound(520,.18,'sine',780);say('医疗包：恢复 38 点生命');hud()}}
+function burst(a,y,col,n=8){for(let i=0;i<n;i++){let q=Math.random()*6.28,s=35+Math.random()*160;fx.push({x:a,y,vx:Math.cos(q)*s,vy:Math.sin(q)*s,life:.3+Math.random()*.4,col})}}
+function fire(){let g=guns[gun];if(p.shot>0||reload)return;if(ammo[gun]<=0){doReload();return}p.shot=g.rate;ammo[gun]--;for(let i=0;i<g.pellets;i++){let a=p.a+(Math.random()-.5)*g.spread;b.push({x:p.x+Math.cos(a)*20,y:p.y+Math.sin(a)*20,vx:Math.cos(a)*g.speed,vy:Math.sin(a)*g.speed,life:.9,gun})}sound(gun===2?105:gun===1?175:235,gun===2?.14:.07,'sawtooth',gun===2?48:80);burst(p.x+Math.cos(p.a)*22,p.y+Math.sin(p.a)*22,'#ffe9a3',gun===2?7:3);shake=gun===2?5:2}
+function zombie(boss=false){let side=Math.random()*4|0,a=side===0?-30:side===1?w+30:Math.random()*w,y=side===2?-30:side===3?h+30:Math.random()*h;if(boss){z.push({x:a,y,r:34,hp:28+wave*5,max:28+wave*5,speed:35+wave,type:'boss',col:'#b65c51',phase:0,atk:0});say('警告：尸王出现！');sound(90,.7,'sawtooth',35);return}let type='walker',hp=1+(wave*.22|0),speed=48+Math.random()*18+wave*1.6,r=14,col='#83a85e',roll=Math.random();if(wave>=2&&roll<.24){type='runner';hp=Math.max(1,Math.ceil(hp*.65));speed*=1.75;r=11;col='#b5c76a'}else if(wave>=3&&roll<.43){type='brute';hp*=3;speed*=.58;r=21;col='#6d9c67'}z.push({x:a,y,r,hp,max:hp,speed,type,col,phase:Math.random()*6,atk:0})}
+function supply(){let type=Math.random()<.48?'ammo':Math.random()<.78?'med':'heal';drops.push({x:60+Math.random()*Math.max(1,w-120),y:80+Math.random()*Math.max(1,h-160),type,life:14});say('补给空投抵达！')}
+function update(dt){t+=dt;frame++;p.shot=Math.max(0,p.shot-dt);p.inv=Math.max(0,p.inv-dt);if(reload>0&&((reload-=dt)<=0)){let g=guns[gun],need=g.mag-ammo[gun],take=g.res===Infinity?need:Math.min(need,g.res);ammo[gun]+=take;if(g.res!==Infinity)g.res-=take;sound(440,.1,'triangle',620);say('换弹完成')}
+let dx=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0),dy=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0),len=Math.hypot(dx,dy)||1;p.x=Math.max(16,Math.min(w-16,p.x+dx/len*p.speed*dt));p.y=Math.max(16,Math.min(h-16,p.y+dy/len*p.speed*dt));p.a=Math.atan2(mouse.y-p.y,mouse.x-p.x);if(mouse.down||keys.space)fire();
+spawn-=dt;if(spawn<=0){zombie();spawn=Math.max(.24,1.15-wave*.055)*(.72+Math.random()*.6)}dropTimer-=dt;if(dropTimer<=0){supply();dropTimer=20+Math.random()*8}
+for(let q of z){let a=Math.atan2(p.y-q.y,p.x-q.x),d=Math.hypot(p.x-q.x,p.y-q.y);q.x+=Math.cos(a)*q.speed*dt;q.y+=Math.sin(a)*q.speed*dt;q.phase+=dt*5;q.atk=Math.max(0,q.atk-dt);if(d<q.r+p.r&&p.inv<=0&&q.atk<=0){p.hp-=q.type==='boss'?23:q.type==='brute'?19:q.type==='runner'?10:13;p.inv=.62;q.atk=.8;shake=8;burst(p.x,p.y,'#e56b5d',12);sound(70,.2,'sawtooth',35);if(p.hp<=0){p.hp=0;hud();gameover();return}}}
+for(let i=b.length-1;i>=0;i--){let q=b[i];q.x+=q.vx*dt;q.y+=q.vy*dt;q.life-=dt;let gone=q.life<=0||q.x<0||q.x>w||q.y<0||q.y>h;for(let j=z.length-1;j>=0&&!gone;j--){let v=z[j];if(Math.hypot(v.x-q.x,v.y-q.y)<v.r+4){v.hp--;burst(q.x,q.y,'#b7d77c',3);gone=true;if(v.hp<=0){burst(v.x,v.y,v.col,15);z.splice(j,1);kills++;if(kills%12===0){med++;say('击杀奖励：医疗包 +1')}if(v.type==='boss'){med+=2;say('尸王击败！医疗包 +2')}}}}if(gone)b.splice(i,1)}
+for(let i=drops.length-1;i>=0;i--){let d=drops[i];d.life-=dt;if(Math.hypot(p.x-d.x,p.y-d.y)<p.r+19){if(d.type==='ammo'){guns[1].res+=45;guns[2].res+=12;say('弹药补给：步枪 +45，霰弹枪 +12')}else if(d.type==='med'){med++;say('获得医疗包！按 E 使用')}else{p.hp=Math.min(100,p.hp+25);say('恢复 25 点生命')}sound(650,.2,'sine',950);drops.splice(i,1)}else if(d.life<=0)drops.splice(i,1)}
+for(let i=fx.length-1;i>=0;i--){let q=fx[i];q.x+=q.vx*dt;q.y+=q.vy*dt;q.vx*=Math.pow(.08,dt);q.vy*=Math.pow(.08,dt);if((q.life-=dt)<=0)fx.splice(i,1)}
+let nw=1+(t/32|0);if(nw>wave){wave=nw;say(wave%5===0?'第 '+wave+' 波：尸王来袭！':'第 '+wave+' 波：尸潮增强！');if(wave%5===0)zombie(true);else for(let i=0;i<Math.min(3,wave);i++)zombie()}
+shake=Math.max(0,shake-dt*20);if(toast>0&&((toast-=dt)<=0))$('toast').classList.remove('show');hud()}
+function draw(){x.save();if(shake)x.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);x.fillStyle='#18251d';x.fillRect(-10,-10,w+20,h+20);x.strokeStyle='#25382b';for(let a=0;a<w;a+=48){x.beginPath();x.moveTo(a,0);x.lineTo(a,h);x.stroke()}for(let a=0;a<h;a+=48){x.beginPath();x.moveTo(0,a);x.lineTo(w,a);x.stroke()}for(let i=0;i<20;i++){x.fillStyle='#263a2b';x.beginPath();x.arc((i*173+71)%w,(i*239+43)%h,10+i%4*3,0,7);x.fill()}
+for(let d of drops){x.fillStyle=d.type==='ammo'?'#d8b65e':d.type==='med'?'#d96f68':'#70bd83';x.fillRect(d.x-11,d.y-11,22,22);x.fillStyle='#17251b';x.fillRect(d.x-2,d.y-7,4,14);x.fillRect(d.x-7,d.y-2,14,4)}
+for(let q of b){x.fillStyle='#ffe18b';x.beginPath();x.arc(q.x,q.y,q.gun===2?3:4,0,7);x.fill()}
+for(let q of z){x.save();x.translate(q.x,q.y);x.rotate(Math.sin(q.phase)*.12);x.fillStyle='#263d2b';x.beginPath();x.arc(0,0,q.r+3,0,7);x.fill();x.fillStyle=q.col;x.beginPath();x.arc(0,0,q.r,0,7);x.fill();x.fillStyle='#f0edc0';x.fillRect(-q.r*.4,-q.r*.25,4,3);x.fillRect(q.r*.12,-q.r*.25,4,3);x.fillStyle='#492d2b';x.fillRect(-q.r,-q.r-9,q.r*2,4);x.fillStyle='#e2a35d';x.fillRect(-q.r,-q.r-9,q.r*2*Math.max(0,q.hp/q.max),4);if(q.type==='boss'){x.fillStyle='#f4d18c';x.font='bold 11px system-ui';x.textAlign='center';x.fillText('尸王',0,-q.r-14)}x.restore()}
+for(let q of fx){x.globalAlpha=Math.max(0,q.life*2);x.fillStyle=q.col;x.beginPath();x.arc(q.x,q.y,2.5,0,7);x.fill();x.globalAlpha=1}
+if(p){x.save();x.translate(p.x,p.y);x.rotate(p.a);x.globalAlpha=p.inv>0&&frame%10<5?.35:1;x.fillStyle='#d9e6d0';x.beginPath();x.arc(0,0,p.r,0,7);x.fill();x.fillStyle='#9bbd83';x.fillRect(3,-5,gun===2?25:20,10);x.restore()}x.restore();if(reload>0){x.fillStyle='#f3e7ae';x.textAlign='center';x.fillText('换弹中…',w/2,h-34)}}
+function loop(now){if(!run||pause)return;let dt=Math.min(.033,(now-last)/1000||0);last=now;update(dt);draw();if(run&&!pause)requestAnimationFrame(loop)}
+function togglePause(){pause=!pause;if(pause){$('title').textContent='游戏暂停';$('desc').textContent='休整一下，感染者暂时停止行动。';$('start').textContent='继续游戏';$('overlay').style.display='grid'}else{$('overlay').style.display='none';last=performance.now();requestAnimationFrame(loop)}}
+function gameover(){run=false;pause=false;$('title').textContent='防线失守！';$('desc').innerHTML='生存时间：'+$('time').textContent+'<br>击倒感染者：'+kills+' 只 · 抵达波次：'+wave+'<br>再试一次，打破自己的纪录！';$('start').textContent='重新开始';$('overlay').style.display='grid'}
+$('start').onclick=()=>{try{audio=audio||new(window.AudioContext||webkitAudioContext)();audio.resume()}catch(e){}$('overlay').style.display='none';reset();run=true;pause=false;last=performance.now();requestAnimationFrame(loop)};draw();
+})();</script></body></html>
